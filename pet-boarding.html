@@ -363,8 +363,40 @@
     .modal-window { background: #ffffff; border-radius: 12px; max-width: 580px; width: 100%; position: relative; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.3); transform: translateY(20px); transition: transform 0.3s ease; }
     .modal-close-btn { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; background: rgba(0, 0, 0, 0.5); color: #ffffff; border: none; border-radius: 50%; font-size: 1.2rem; cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 10; transition: background 0.2s ease; }
     .modal-close-btn:hover { background: rgba(0, 0, 0, 0.8); }
-    .modal-main-img-box { width: 100%; aspect-ratio: 4 / 3; background-color: #e2ded8; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; }
-    .modal-main-img-box img { width: 100%; height: 100%; object-fit: contain; display: block; position: absolute; top: 0; left: 0; z-index: 2; background-color: #e2ded8; }
+   /* ポップアップメイン画像枠 */
+    .modal-main-img-box {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background-color: #e2ded8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: pan-y pinch-zoom;
+    }
+    .modal-main-img-box:active {
+      cursor: grabbing;
+    }
+    .modal-main-img-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 2;
+      background-color: #e2ded8;
+      pointer-events: none;
+      -webkit-user-drag: none;
+      /* 🌟 なめらかな横スライドの移行設定（カードと同じ約0.3秒のスムーズ感） */
+      transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.3s ease;
+      transform: translateX(0);
+    }
     .modal-main-img-box .placeholder-text { position: relative; z-index: 1; }
     .modal-thumb-container { display: flex; justify-content: center; gap: 0.5rem; padding: 0.8rem 0.5rem 0.4rem; background: #f7f6f2; border-top: 1px solid var(--border-color); overflow-x: auto; }
     .modal-thumb-item { width: 62px; height: 46px; border-radius: 6px; overflow: hidden; cursor: pointer; border: 2px solid transparent; background-color: #d8d4cd; display: flex; align-items: center; justify-content: center; position: relative; transition: all 0.2s ease; opacity: 0.6; flex-shrink: 0; }
@@ -559,6 +591,7 @@
       <ul>
         <li><a href="pet-boarding.html">ホテル</a></li>
         <li><a href="index.html#deli">カフェ</a></li>
+        <li><a href="event.html">お知らせ</a></li>
         <li><a href="about_us.html">ABOUT US</a></li>
         <li><a href="index.html#access">ACCESS</a></li>
       </ul>
@@ -1057,7 +1090,7 @@
           <div class="step-badge">step 01</div>
           <div class="step-icon-box"><img src="step1.png" alt="事前のご予約"></div>
           <h3 class="step-title">事前のご予約</h3>
-          <p class="step-desc">お電話（0269-38-0775）にて空き状況のご確認とご予約をお願いいたします。（水曜・木曜のカフェ定休日も事前予約の方のお預け・お迎えが可能です）</p>
+          <p class="step-desc">お電話（0269-38-0775）にて空き状況のご確認とご予約をお願いいたします。（火曜・水曜のカフェ定休日も事前予約の方のお預け・お迎えが可能です）</p>
         </div>
         <div class="flow-step-card">
           <div class="step-badge">step 02</div>
@@ -1159,8 +1192,8 @@
         </div>
         <div class="tel-hours">
           【電話受付時間】<br>
-          金曜〜火曜：9:00 〜 17:00<br>
-          水曜・木曜（カフェ定休日）：10:00 〜 13:00
+          木曜〜月曜：9:00 〜 17:00<br>
+          火曜・水曜（カフェ定休日）：電話受付休止（※祝日は通常営業）
         </div>
       </div>
     </section>
@@ -1170,7 +1203,7 @@
     <div class="modal-window" onclick="event.stopPropagation()">
       <button type="button" class="modal-close-btn" onclick="closeRoomModal()" aria-label="閉じる">✕</button>
       <div class="modal-main-img-box">
-        <span class="placeholder-text" id="js-modal-main-placeholder">📷 メイン写真</span>
+        <span class="placeholder-text" id="js-modal-main-placeholder" style="display: none;">📷 メイン写真</span>
         <img id="js-modal-main-img" src="" alt="メイン画像" onerror="this.style.display='none';">
         <div class="slider-dots" id="js-modal-dots"></div>
       </div>
@@ -1533,18 +1566,49 @@
       modal.classList.add('is-active');
     }
 
-    function switchPhoto(index) {
-      if (!currentPhotos || currentPhotos.length === 0) return;
-      activePhotoIndex = index;
+    let isAnimating = false;
+
+    function switchPhoto(index, direction = 'next') {
+      if (!currentPhotos || currentPhotos.length === 0 || isAnimating) return;
+      
       const mainImg = document.getElementById('js-modal-main-img');
-      const mainPlaceholder = document.getElementById('js-modal-main-placeholder');
       const descEl = document.getElementById('js-modal-desc');
       const photo = currentPhotos[index];
+      if (!photo) return;
+
+      isAnimating = true;
+      activePhotoIndex = index;
+
+      // 1. スライドアウト（進行方向へ軽く流す）
+      const outDistance = direction === 'next' ? '-30%' : '30%';
+      const inStart = direction === 'next' ? '30%' : '-30%';
       
-      mainPlaceholder.textContent = '📷 ' + photo.src;
-      descEl.innerHTML = photo.desc;
-      mainImg.style.display = 'block';
-      mainImg.src = photo.src;
+      mainImg.style.transition = 'transform 0.12s ease-in, opacity 0.12s ease-in';
+      mainImg.style.transform = `translateX(${outDistance})`;
+      mainImg.style.opacity = '0';
+
+      setTimeout(() => {
+        // 2. 画像パスと説明文を切り替え（display:blockを明示して確実に表示）
+        mainImg.style.display = 'block';
+        mainImg.src = photo.src;
+        descEl.innerHTML = photo.desc;
+        
+        mainImg.style.transition = 'none';
+        mainImg.style.transform = `translateX(${inStart})`;
+
+        // 3. スライドイン（元の位置へ素早く着地）
+        requestAnimationFrame(() => {
+          setTimeout(() => {
+            mainImg.style.transition = 'transform 0.18s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.18s ease-out';
+            mainImg.style.transform = 'translateX(0)';
+            mainImg.style.opacity = '1';
+            
+            setTimeout(() => {
+              isAnimating = false;
+            }, 180);
+          }, 15);
+        });
+      }, 120);
 
       // サムネイル枠の切り替え
       const thumbs = document.getElementById('js-modal-thumb-box').children;
@@ -1557,7 +1621,7 @@
         }
       });
 
-      // ⚪ 丸印（ドット）の白丸を現在の写真位置へ移動
+      // ⚪ ドットインジケーターの同期
       const modalDots = document.querySelectorAll('#js-modal-dots .slider-dot');
       modalDots.forEach((dot, i) => {
         if (i === index) {
@@ -1571,19 +1635,15 @@
     // 次の写真へ
     function nextModalPhoto() {
       let nextIndex = activePhotoIndex + 1;
-      if (nextIndex >= currentPhotos.length) {
-        nextIndex = 0; // 最後まで行ったら最初に戻る
-      }
-      switchPhoto(nextIndex);
+      if (nextIndex >= currentPhotos.length) nextIndex = 0;
+      switchPhoto(nextIndex, 'next');
     }
 
     // 前の写真へ
     function prevModalPhoto() {
       let prevIndex = activePhotoIndex - 1;
-      if (prevIndex < 0) {
-        prevIndex = currentPhotos.length - 1; // 最初から戻ったら最後へ
-      }
-      switchPhoto(prevIndex);
+      if (prevIndex < 0) prevIndex = currentPhotos.length - 1;
+      switchPhoto(prevIndex, 'prev');
     }
 
     // 🖱️ PCのマウスドラッグ ＆ 📱 スマホスワイプ ＆ 写真クリック処理
